@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voltorb Flip</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <script type="module" src="/render.js"></script>
+    <style>
+        @font-face {
+            font-family: 'Press Start 2P';
+            src: url('fonts/PressStart2P-Regular.ttf') format('truetype');
+        }
+        :root {
+            --font-pixel: 'Press Start 2P', monospace;
+            --bg-dark: #111a15;
+            --board-bg: #1f3a29;
+            --clue-bg: #2d543c;
+            --clue-border: #183323;
+        }
+
+        body {
+            font-family: var(--font-pixel);
+            background-color: var(--bg-dark);
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            user-select: none;
+        }
+
+        .game-container {
+            background-color: var(--board-bg);
+            padding: 24px;
+            border-radius: 12px;
+            border: 4px solid #366347;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            font-size: 0.8rem;
+            color: #e2e8f0;
+        }
+
+        .pts { color: #f6e05e; }
+
+        /* 6x6 Grid layout */
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 64px) 80px;
+            grid-template-rows: repeat(5, 64px) 80px;
+            gap: 8px;
+        }
+
+        /* 3D Tile Flip Effect */
+        .tile-container {
+            width: 64px;
+            height: 64px;
+            perspective: 600px;
+        }
+
+        .tile-card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.35s cubic-bezier(0.4, 0.2, 0.2, 1);
+            cursor: pointer;
+        }
+
+        .tile-card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .tile-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.3), inset 0 -3px 4px rgba(0, 0, 0, 0.4);
+            box-sizing: border-box;
+        }
+
+        /* Unflipped Front Face (Green DS Card) */
+        .tile-front {
+            background: linear-gradient(135deg, #48aa6c, #2b6a42);
+            border: 3px solid #ffffff;
+        }
+
+        .tile-card:hover .tile-front {
+            background: linear-gradient(135deg, #5ac37f, #337d4f);
+        }
+
+        /* Flipped Back Faces */
+        .tile-back {
+            transform: rotateY(180deg);
+            border: 3px solid #cbd5e0;
+            overflow: hidden;
+        }
+
+        /* Multipliers */
+        .tile-back.mult-1 {
+            background: #B48D86;
+            border-color: #ffffff;
+            color: #000000;
+            font-size: 1.5rem;
+        }
+
+        .tile-back.mult-2 {
+            background: #B48D86;
+            border-color: #ffffff;
+            color: #000000;
+            font-size: 1.5rem;
+        }
+
+        .tile-back.mult-3 {
+            background: #B48D86;
+            border-color: #ffffff;
+            color: #000000;
+            font-size: 1.5rem;
+        }
+
+        /* Voltorb Tile */
+        .tile-back.voltorb {
+            background: linear-gradient(135deg, #feb2b2, #fc8181);
+            border-color: #e53e3e;
+        }
+
+        .voltorb-sprite {
+            width: 32px;
+            height: 32px;
+            image-rendering: pixelated; /* Keeps pixels sharp */
+            transform: scale(1)
+        }
+
+        /* Clue Cards (Right & Bottom) */
+        .clue-card {
+            background-color: var(--clue-bg);
+            border: 3px solid var(--clue-border);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            gap: 6px;
+        }
+
+        .clue-row {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .clue-voltorb-icon {
+            width: 32px;
+            height: 32px;
+            image-rendering: pixelated;
+            transform: scale(1)
+        }
+
+        .status-message {
+            font-size: 0.75rem;
+            height: 24px;
+            color: #fc8181;
+        }
+
+        .btn-reset {
+            font-family: var(--font-pixel);
+            padding: 12px 20px;
+            font-size: 0.7rem;
+            background-color: #38a169;
+            color: white;
+            border: 3px solid #22543d;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .btn-reset:hover { background-color: #48bb78; }
+    </style>
+</head>
+<body>
+<script type="module" src="../../render.js">
+</script>
+<div class="game-container">
+    <div class="header">
+        <div>Payout: <span id="payout-display" class="pts">1</span></div>
+        <div>Status: <span id="status-display">PLAYING</span></div>
+    </div>
+
+    <!-- The 6x6 render target -->
+    <div id="board" class="board-grid"></div>
+
+    <div id="status-message" class="status-message"></div>
+    <button class="btn-reset" id="btn-reset">New Game</button>
+</div>
+
+
+</body>
+</html>
