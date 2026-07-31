@@ -10,35 +10,74 @@ const io = new Server(httpServer);
 // Serve all static files inside the /public folder
 app.use(express.static('public'));
 
-// Store active games in memory: Map<socketId, BoardInstance>
-const activeGames = new Map();
 
+const activeSessions = new Map();
 io.on('connection', (socket) => {
-    console.log(`Player connected: ${socket.id}`);
+    let clientSessionId = null;
 
-    // Handler: Start a new game
-    socket.on('start_game', (level = 1) => {
-        const board = new Board(level);
-        activeGames.set(socket.id, board);
-        
-        // Send initial public state back to player
-        socket.emit('game_state', board.getPublicState());
+    const sendGameState = (session) => {
+        if (!session) return;
+        socket.emit('game_state', {
+            ...session.board.getPublicState(),
+            bankedCoins: session.bankedCoins
+        });
+    };
+
+    // Handler: Authenticate session on connect/reconnect
+    socket.on('init_session', ({ sessionId }) => {
+        clientSessionId = sessionId;
+
+        let session = activeSessions.get(sessionId);
+
+        // If new session, create it at Level 1
+        if (!session) {
+            session = {
+                board: new Board(1),
+                level: 1,
+                bankedCoins: 0,
+                socketId: socket.id
+            };
+            activeSessions.set(sessionId, session);
+        } else {
+            // Update the socket ID reference on reconnect
+            session.socketId = socket.id;
+        }
+
+        sendGameState(session);
+    });
+    // Handler: Start new round / Next level
+    socket.on('start_game', () => {
+        const session = activeSessions.get(clientSessionId);
+        if (!session) return;
+
+        // Reset game board using session's current level
+        session.board = new Board(session.level);
+        sendGameState();
     });
 
-    // Handler: Flip tile request
+    // Handler: Flip tile
     socket.on('flip_tile', ({ row, col }) => {
-        const board = activeGames.get(socket.id);
-        if (board) {
-            board.flipTile(row, col);
-            // Broadcast sanitized update
-            socket.emit('game_state', board.getPublicState());
+        const session = activeSessions.get(clientSessionId);
+        if (!session || session.board.status !== "PLAYING") return;
+
+        const flipped = session.board.flipTile(row, col);
+
+        if (flipped) {
+            // Handle Win Progression
+            if (session.board.status === "WON") {
+                session.bankedCoins += session.board.currentPayout;
+                if (session.level < 7) session.level++;
+            }
+            // Handle Bust Demotion
+            else if (session.board.status === "BUST") {
+                session.level = session.board.dropOnLoss();
+            }
+
+            sendGameState(session);
         }
     });
 
-    // Handler: Clean up memory when player closes tab
     socket.on('disconnect', () => {
-        activeGames.delete(socket.id);
-        console.log(`Player disconnected: ${socket.id}`);
     });
 });
 

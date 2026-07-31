@@ -7,9 +7,22 @@ const tileElements = Array(5).fill(null).map(() => Array(5));
 let currentGameState = null;
 let isDomBuilt = false;
 
+const VOLTORB_SPRITE_URL = "/sprites/Voltorb.png";
+
+// Retrieve existing Session ID or create a new unique token
+let sessionId = localStorage.getItem('voltorb_session_id');
+if (!sessionId) {
+    sessionId = 'sess_' + Math.random().toString(36).substring(2, 9) + Date.now();
+    localStorage.setItem('voltorb_session_id', sessionId);
+}
+
 // ====================================================
 // 1. SOCKET LISTENERS & HANDLERS
 // ====================================================
+
+socket.on('connect', () => {
+    socket.emit('init_session', { sessionId });
+});
 
 // Server sends fresh public state whenever a tile flips or game starts
 socket.on('game_state', (state) => {
@@ -39,7 +52,7 @@ function buildGridDOM() {
     const boardEl = document.getElementById("board");
     boardEl.innerHTML = "";
 
-    const VOLTORB_SPRITE_URL = "sprites/Voltorb.png";
+
 
     for (let r = 0; r < 5; r++) {
         for (let c = 0; c < 5; c++) {
@@ -97,15 +110,25 @@ function buildGridDOM() {
 function render() {
     if (!currentGameState) return;
 
-    const VOLTORB_SPRITE_URL = "sprites/Voltorb.png";
-
+    // Update Header Displays
+    document.getElementById("level-display").innerText = currentGameState.level;
+    document.getElementById("coins-display").innerText = currentGameState.bankedCoins;
     document.getElementById("payout-display").innerText = currentGameState.payout;
-    document.getElementById("status-display").innerText = currentGameState.status;
+    document.getElementById("status-message").innerText = currentGameState.status;
 
     const messageEl = document.getElementById("status-message");
-    if (currentGameState.status === "BUST") messageEl.innerText = "BUSTED! You hit a Voltorb!";
-    else if (currentGameState.status === "WON") messageEl.innerText = "YOU WON!";
-    else messageEl.innerText = "";
+    const resetBtn = document.getElementById("btn-reset");
+
+    if (currentGameState.status === "BUST") {
+        messageEl.innerText = `BUST! Dropped to Level ${currentGameState.level}`;
+        resetBtn.innerText = "Try Again";
+    } else if (currentGameState.status === "WON") {
+        messageEl.innerText = `CLEARED! Promoted to Level ${currentGameState.level}!`;
+        resetBtn.innerText = "Next Level";
+    } else {
+        messageEl.innerText = "";
+        resetBtn.innerText = "New Round";
+    }
 
     for (let r = 0; r < 5; r++) {
         for (let c = 0; c < 5; c++) {

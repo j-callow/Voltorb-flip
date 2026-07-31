@@ -42,7 +42,7 @@ const LEVEL_CONFIGS = {
 
 function generateBoard(level = 1){
 
-    const options = LEVEL_CONFIGS[this.level];
+    const options = LEVEL_CONFIGS[level];
     const config = options[Math.floor(Math.random() * options.length)];
     //Initialise grid
     const squares = [];
@@ -127,11 +127,13 @@ function calculateClues(grid) {
 
 export class Board{
     constructor(level = 1) {
+        this.level = Math.min(Math.max(level, 1), 7);
         let init = generateBoard(level);
         this.grid = init[0];
         this.remainingMultipliers = init[1];
         this.clues = calculateClues(this.grid);
         this.revealed = initRevealedMatrix();
+        this.revealedCount = 0
         this.currentPayout = 1;
         this.status = "PLAYING"; // "PLAYING", "WON", "BUST";
 
@@ -152,10 +154,20 @@ export class Board{
             grid: publicGrid,
             clues: this.clues,
             payout: this.currentPayout,
-            status: this.status
+            status: this.status,
+            level: this.level
         }
     }
-
+    dropOnLoss(){
+        return Math.max(1, Math.min(this.level, this.revealedCount));
+    }
+    revealAll(){
+        for (let i = 0; i < 5; i++) {
+            for (let j = 0; j < 5; j++) {
+                this.revealed[i][j] = true
+            }
+        }
+    }
     //Flips a tile on the board and handles results
     flipTile(row, col){
 
@@ -166,11 +178,14 @@ export class Board{
         //Reveal and get tile
         this.revealed[row][col] = true;
         let revealedTile = this.grid[row][col];
+        this.revealedCount++;
 
         //Bust if voltorb
         if (revealedTile == 0) {
             this.currentPayout = 0
             this.status = "BUST";
+            this.dropOnLoss();
+            this.revealAll();
         }
 
         //Multiply if multiplier
@@ -179,6 +194,7 @@ export class Board{
             this.remainingMultipliers -= 1;
             if (this.remainingMultipliers <=0){
                 this.status = "WON"
+                this.revealAll()
             }
 
         }
@@ -189,6 +205,3 @@ export class Board{
 
 
 }
-const board = new Board(3);
-board.flipTile(3,3)
-board.getPublicState()

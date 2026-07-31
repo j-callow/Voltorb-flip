@@ -6,7 +6,9 @@
     <title>Voltorb Flip</title>
     <script src="/socket.io/socket.io.js"></script>
     <script type="module" src="/render.js"></script>
+    <link rel="icon" type="image/png" href="/sprites/Voltorb.png">
     <style>
+
         @font-face {
             font-family: 'Press Start 2P';
             src: url('fonts/PressStart2P-Regular.ttf') format('truetype');
@@ -194,12 +196,13 @@
     </style>
 </head>
 <body>
-<script type="module" src="../../render.js">
+<script type="module" src="/render.js">
 </script>
 <div class="game-container">
     <div class="header">
-        <div>Payout: <span id="payout-display" class="pts">1</span></div>
-        <div>Status: <span id="status-display">PLAYING</span></div>
+        <div>Level: <span id="level-display" class="pts">1</span></div>
+        <div>Total Coins: <span id="coins-display" class="pts">0</span></div>
+        <div>Current Payout: <span id="payout-display" class="pts">1</span></div>
     </div>
 
     <!-- The 6x6 render target -->
