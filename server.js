@@ -1,7 +1,7 @@
 import express from 'express';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
-import { Board } from './board.js';
+import { Board } from './Board.js';
 
 const app = express();
 const httpServer = createServer(app);
